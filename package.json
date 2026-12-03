@@ -1,0 +1,9 @@
+{
+  "name": "nutridia",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node tools/serve.js",
+    "test": "node --test"
+  }
+}
