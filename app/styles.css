@@ -7,6 +7,7 @@
   --accent: #009ee0;
   --on-accent: #06222f;
   --danger: #ff5c6c;
+  --ok: #3ddc84;
 }
 
 * { box-sizing: border-box; }
@@ -196,3 +197,10 @@ button { cursor: pointer; }
   font-weight: 600;
   white-space: nowrap;
 }
+
+.key-status { margin: 8px 0 14px; padding: 12px; border: 1px solid var(--ok); border-radius: 12px; }
+.key-status > strong { display: block; color: var(--ok); }
+.key-status .btn { margin-bottom: 0; }
+.key-result { margin: 8px 0 0; text-align: center; }
+.key-result:empty { display: none; }
+.key-result.ok { color: var(--ok); font-weight: 700; }

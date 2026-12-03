@@ -43,6 +43,20 @@ const SCHEMA = {
   required: ['is_label'],
 };
 
+/** Confere a chave listando os modelos: não envia foto nem gasta a cota de leitura. */
+export async function testKey() {
+  let response;
+  try {
+    response = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
+      headers: { 'x-goog-api-key': apiKey.get() },
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch {
+    throw new Error('Não consegui falar com o Google. Confira a internet.');
+  }
+  if (!response.ok) throw new Error(errorMessage(response.status, await response.json().catch(() => null)));
+}
+
 export function extractText(response) {
   const fromSteps = (response.steps ?? [])
     .filter((s) => s.type === 'model_output')
