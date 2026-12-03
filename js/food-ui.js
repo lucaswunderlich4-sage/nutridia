@@ -1,5 +1,6 @@
 // Telas em painel ligadas a alimentos: cadastro, quantidade e escolha para uma refeição.
 import { macrosKcal, parseNum, scale, searchFoods } from './calc.js';
+import { apiKey, readLabel } from './label.js';
 import { newId, store } from './store.js';
 import { confirmSheet, field, fmt, h, macroLine, numberField, sheet, toast } from './ui.js';
 
@@ -18,21 +19,74 @@ export function foodRow(food, onclick) {
   );
 }
 
+/** Foto da tabela nutricional -> formulário preenchido para o usuário conferir. */
+export function scanLabel(onSaved) {
+  const aborter = new AbortController();
+  sheet(
+    'Ler tabela nutricional',
+    (body, close) => {
+      if (!apiKey.get()) {
+        body.append(
+          h('p', {}, 'Para ler fotos, cadastre antes sua chave gratuita do Google em Ajustes.'),
+          h('a', { class: 'btn', href: '#/ajustes', onclick: close }, 'Ir para Ajustes'),
+        );
+        return;
+      }
+      const status = h('p', { class: 'error', role: 'status' });
+      const buttons = h('div', {});
+      const onchange = async (event) => {
+        const file = event.target.files[0];
+        event.target.value = '';
+        if (!file) return;
+        buttons.hidden = true;
+        status.className = 'muted';
+        status.textContent = 'Lendo o rótulo…';
+        try {
+          const draft = await readLabel(file, aborter.signal);
+          if (aborter.signal.aborted) return;
+          close();
+          editFood(null, onSaved, draft);
+        } catch (error) {
+          buttons.hidden = false;
+          status.className = 'error';
+          status.textContent = error.message;
+        }
+      };
+      const picker = (label, style, extra) => {
+        const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange, ...extra });
+        return [h('button', { class: style, type: 'button', onclick: () => input.click() }, label), input];
+      };
+      buttons.append(...picker('Tirar foto', 'btn', { capture: 'environment' }), ...picker('Escolher da galeria', 'btn ghost'));
+      body.append(
+        h('p', { class: 'muted' }, 'Enquadre só a tabela, de perto, sem reflexo. A foto é enviada ao Google para leitura.'),
+        buttons,
+        status,
+      );
+    },
+    () => aborter.abort(),
+  );
+}
+
 /** Cadastro/edição. Com um alimento da TACO, cria uma cópia editável. */
-export function editFood(food, onSaved) {
+export function editFood(food, onSaved, draft) {
   const isCustom = food && !food.id.startsWith('taco-');
   sheet(isCustom ? 'Editar alimento' : 'Novo alimento', (body, close) => {
-    const base = food ? 100 : '';
-    const name = field('Nome do alimento', { type: 'text', maxlength: 100, value: food?.name ?? '' });
-    const per = numberField('Os valores abaixo são para quantos gramas (ou ml)?', base || 100);
-    const kcal = numberField('Calorias (kcal)', food?.kcal ?? '', { placeholder: 'calcula pelos macros' });
-    const c = numberField('Carboidrato (g)', food?.c ?? '');
-    const p = numberField('Proteína (g)', food?.p ?? '');
-    const f = numberField('Gordura (g)', food?.f ?? '');
+    // Valores vindos do alimento (por 100 g) ou do rótulo lido.
+    const round = (n) => (typeof n === 'number' ? Math.round(n * 100) / 100 : '');
+    const initial = draft ?? {
+      name: food?.name ?? '', per: 100, kcal: round(food?.kcal), c: round(food?.c), p: round(food?.p), f: round(food?.f),
+      portionName: food?.portion?.name ?? '', portionGrams: round(food?.portion?.grams),
+    };
+    const name = field('Nome do alimento', { type: 'text', maxlength: 100, value: initial.name });
+    const per = numberField('Os valores abaixo são para quantos gramas (ou ml)?', initial.per);
+    const kcal = numberField('Calorias (kcal)', initial.kcal, { placeholder: 'calcula pelos macros' });
+    const c = numberField('Carboidrato (g)', initial.c);
+    const p = numberField('Proteína (g)', initial.p);
+    const f = numberField('Gordura (g)', initial.f);
     const portionName = field('Porção usual (opcional)', {
-      type: 'text', maxlength: 40, placeholder: 'ex.: unidade, fatia, scoop', value: food?.portion?.name ?? '',
+      type: 'text', maxlength: 40, placeholder: 'ex.: unidade, fatia, scoop', value: initial.portionName,
     });
-    const portionGrams = numberField('Gramas da porção', food?.portion?.grams ?? '');
+    const portionGrams = numberField('Gramas da porção', initial.portionGrams);
     const error = h('p', { class: 'error', role: 'alert' });
 
     const form = h(
@@ -90,6 +144,12 @@ export function editFood(food, onSaved) {
           'Excluir alimento',
         ),
     );
+    if (draft) {
+      body.append(
+        h('p', { class: 'muted' }, 'Confira os valores com o rótulo antes de salvar.'),
+        ...draft.warnings.map((warning) => h('p', { class: 'error', role: 'alert' }, warning)),
+      );
+    }
     body.append(form);
   });
 }
@@ -193,6 +253,7 @@ export function pickFood(mealName, onAdd, onClose) {
       body.append(
         search,
         h('button', { class: 'btn ghost', type: 'button', onclick: () => editFood(null, (food) => { render(); choose(food); }) }, '+ Cadastrar novo alimento'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => scanLabel((food) => { render(); choose(food); }) }, 'Ler tabela nutricional (foto)'),
         heading,
         list,
         h('button', { class: 'btn sticky', type: 'button', onclick: close }, 'Concluir'),
