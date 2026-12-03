@@ -5,6 +5,7 @@ import {
   addDays, dayTotals, goalFor, gramsFromPercent, macrosKcal, newDay,
   parseNum, percentFromGrams, searchFoods,
 } from '../app/js/calc.js';
+import { extractText, toDraft } from '../app/js/label.js';
 
 const taco = JSON.parse(fs.readFileSync(new URL('../app/data/taco.json', import.meta.url))).foods;
 
@@ -61,4 +62,22 @@ test('TACO completa e sem valores inválidos', () => {
 test('datas atravessam mês e ano', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
   assert.equal(addDays('2026-03-01', -1), '2026-02-28');
+});
+
+test('rótulo lido vira rascunho com porção por unidade', () => {
+  const draft = toDraft({ is_label: true, basis_amount: 100, kcal: 400, carbs_g: 60, protein_g: 10, fat_g: 13, portion_amount: 30, portion_name: 'biscoitos', portion_count: 3 });
+  assert.equal(draft.portionGrams, 10);
+  assert.deepEqual(draft.warnings, []);
+});
+
+test('rótulo com campo ilegível ou incoerente gera aviso', () => {
+  assert.match(toDraft({ is_label: true, basis_amount: 30, kcal: 120, carbs_g: 3, fat_g: 2 }).warnings[0], /proteína/);
+  assert.match(toDraft({ is_label: true, basis_amount: 100, kcal: 900, carbs_g: 10, protein_g: 10, fat_g: 1 }).warnings[0], /não batem/);
+  assert.throws(() => toDraft({ is_label: false }), /tabela nutricional/);
+});
+
+test('texto da resposta é lido nos dois formatos da API', () => {
+  const content = [{ type: 'text', text: '{"a":1}' }];
+  assert.equal(extractText({ steps: [{ type: 'thought' }, { type: 'model_output', content }] }), '{"a":1}');
+  assert.equal(extractText({ outputs: content }), '{"a":1}');
 });

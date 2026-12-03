@@ -1,5 +1,5 @@
 import { searchFoods } from '../calc.js';
-import { editFood, foodRow } from '../food-ui.js';
+import { editFood, foodRow, scanLabel } from '../food-ui.js';
 import { store } from '../store.js';
 import { h } from '../ui.js';
 
@@ -28,6 +28,7 @@ export async function foodsScreen(refresh) {
   return [
     h('div', { class: 'title-row' }, h('h2', {}, 'Alimentos')),
     h('button', { class: 'btn', type: 'button', onclick: () => editFood(null, refresh) }, '+ Cadastrar alimento'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => scanLabel(refresh) }, 'Ler tabela nutricional (foto)'),
     h('div', { class: 'chips' }, tab('Todos', false), tab('Meus alimentos', true)),
     search,
     info,

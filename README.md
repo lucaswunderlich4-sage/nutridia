@@ -24,6 +24,12 @@ Depois da primeira abertura o app funciona sem internet e sem o computador.
 Ficam só no aparelho (IndexedDB). Não são enviados para a hospedagem. Use **Ajustes > Salvar backup** regularmente:
 limpar os dados do navegador ou trocar de celular apaga o diário. Trocar o endereço do app também começa do zero (restaure o backup).
 
+## Leitura de rótulo por foto
+
+Opcional e precisa de internet. Crie uma chave em https://aistudio.google.com/apikey e cole em **Ajustes**.
+A chave fica só no aparelho (fora do backup e do repositório). A foto vai direto do celular para a API Gemini.
+No plano gratuito o Google pode usar o conteúdo enviado; os termos exigem 18 anos ou mais.
+
 ## Publicar uma alteração
 
 Aumente `VERSION` em `app/sw.js` e publique de novo. No celular, feche o app por completo e abra novamente
@@ -55,5 +61,6 @@ Alimentos cadastrados por você ficam separados e não são afetados.
 - Empacotar como Android (Trusted Web Activity ou Capacitor).
 - Conta de desenvolvedor do Google Play (taxa única paga).
 - Política de privacidade, nome e ícone definitivos.
+- Rever a leitura por foto: para distribuir, a chave deve ficar em um servidor, não no app.
 - Confirmar os termos de uso dos dados da TACO para distribuição pública.
 - Para várias pessoas ou vários aparelhos: login e sincronização.

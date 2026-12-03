@@ -1,6 +1,7 @@
 import { toISO } from '../calc.js';
+import { apiKey } from '../label.js';
 import { store } from '../store.js';
-import { confirmSheet, h, toast } from '../ui.js';
+import { confirmSheet, field, h, toast } from '../ui.js';
 
 async function exportBackup() {
   const data = await store.exportAll();
@@ -10,6 +11,36 @@ async function exportBackup() {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}
+
+function photoCard(refresh) {
+  const saved = apiKey.get();
+  const key = field(saved ? 'Chave salva neste aparelho (cole outra para trocar)' : 'Sua chave da API Gemini', {
+    type: 'password', spellcheck: 'false', autocapitalize: 'off',
+  });
+  return h(
+    'section',
+    { class: 'card' },
+    h('h3', {}, 'Leitura de rótulo por foto'),
+    h('p', { class: 'muted' }, 'Crie uma chave gratuita no Google AI Studio (sem ativar cobrança) e cole abaixo. Não compartilhe a chave. No plano gratuito, o Google pode usar as fotos enviadas para melhorar os produtos: fotografe só o rótulo.'),
+    h('a', { class: 'link', href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'Abrir o Google AI Studio'),
+    h(
+      'form',
+      {
+        onsubmit: (event) => {
+          event.preventDefault();
+          const value = key.input.value.trim();
+          if (!value) return toast('Cole a chave primeiro');
+          apiKey.set(value);
+          toast('Chave salva');
+          refresh();
+        },
+      },
+      key.el,
+      h('button', { class: 'btn', type: 'submit' }, 'Salvar chave'),
+    ),
+    saved && h('button', { class: 'btn ghost danger-text', type: 'button', onclick: () => { apiKey.clear(); toast('Chave removida'); refresh(); } }, 'Remover chave'),
+  );
 }
 
 export async function settingsScreen(refresh) {
@@ -33,6 +64,7 @@ export async function settingsScreen(refresh) {
 
   return [
     h('div', { class: 'title-row' }, h('h2', {}, 'Ajustes')),
+    photoCard(refresh),
     h(
       'section',
       { class: 'card' },
