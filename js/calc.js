@@ -77,16 +77,17 @@ export function normalize(text) {
   return String(text).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-/** Todas as palavras precisam aparecer; nomes que começam com o termo vêm primeiro. */
+/** Todas as palavras precisam aparecer; os alimentos do usuário vêm primeiro, depois os que começam com o termo. */
 export function searchFoods(foods, query, limit = 60) {
   const words = normalize(query).split(/[\s,]+/).filter(Boolean);
+  const mine = (food) => (food.id.startsWith('taco-') ? 1 : 0);
   const byName = (a, b) => a.name.localeCompare(b.name, 'pt-BR');
-  if (!words.length) return [...foods].sort(byName).slice(0, limit);
+  if (!words.length) return [...foods].sort((a, b) => mine(a) - mine(b) || byName(a, b)).slice(0, limit);
   const rank = (name) => (name.startsWith(words[0]) ? 0 : 1);
   return foods
     .map((food) => ({ food, name: normalize(food.name) }))
     .filter(({ name }) => words.every((w) => name.includes(w)))
-    .sort((a, b) => rank(a.name) - rank(b.name) || byName(a.food, b.food))
+    .sort((a, b) => mine(a.food) - mine(b.food) || rank(a.name) - rank(b.name) || byName(a.food, b.food))
     .slice(0, limit)
     .map(({ food }) => food);
 }

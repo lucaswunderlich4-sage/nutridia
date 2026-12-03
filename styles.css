@@ -204,3 +204,10 @@ button { cursor: pointer; }
 .key-result { margin: 8px 0 0; text-align: center; }
 .key-result:empty { display: none; }
 .key-result.ok { color: var(--ok); font-weight: 700; }
+
+.sheet.tall[open] { display: flex; flex-direction: column; height: 92dvh; }
+.tall .sheet-head { flex: none; }
+.tall .sheet-body { display: flex; flex: 1 0 auto; flex-direction: column; }
+.tall .done { flex: none; margin-top: auto; }
+.picker-actions { display: grid; grid-template-columns: 1.3fr .8fr 1.2fr; gap: 8px; margin: 10px 0; }
+.picker-actions .chip { padding: 8px 4px; font-size: .9rem; }
