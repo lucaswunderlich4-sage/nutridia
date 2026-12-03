@@ -1,5 +1,5 @@
 import { toISO } from '../calc.js';
-import { apiKey } from '../label.js';
+import { apiKey, testKey } from '../label.js';
 import { store } from '../store.js';
 import { confirmSheet, field, h, toast } from '../ui.js';
 
@@ -13,9 +13,42 @@ async function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+function keyStatus(key) {
+  const result = h('p', { class: 'key-result', role: 'status' });
+  const button = h(
+    'button',
+    {
+      class: 'btn ghost', type: 'button',
+      onclick: async () => {
+        button.disabled = true;
+        result.className = 'key-result muted';
+        result.textContent = 'Testando…';
+        try {
+          await testKey();
+          result.className = 'key-result ok';
+          result.textContent = '✓ O Google aceitou a chave.';
+        } catch (error) {
+          result.className = 'key-result error';
+          result.textContent = error.message;
+        }
+        button.disabled = false;
+      },
+    },
+    'Testar chave',
+  );
+  return h(
+    'div',
+    { class: 'key-status' },
+    h('strong', {}, '✓ Chave salva neste aparelho'),
+    h('small', {}, `Termina em …${key.slice(-4)}`),
+    button,
+    result,
+  );
+}
+
 function photoCard(refresh) {
   const saved = apiKey.get();
-  const key = field(saved ? 'Chave salva neste aparelho (cole outra para trocar)' : 'Sua chave da API Gemini', {
+  const key = field(saved ? 'Trocar a chave (cole a nova)' : 'Sua chave da API Gemini', {
     type: 'password', spellcheck: 'false', autocapitalize: 'off',
   });
   return h(
@@ -24,6 +57,7 @@ function photoCard(refresh) {
     h('h3', {}, 'Leitura de rótulo por foto'),
     h('p', { class: 'muted' }, 'Crie uma chave gratuita no Google AI Studio (sem ativar cobrança) e cole abaixo. Não compartilhe a chave. No plano gratuito, o Google pode usar as fotos enviadas para melhorar os produtos: fotografe só o rótulo.'),
     h('a', { class: 'link', href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'Abrir o Google AI Studio'),
+    saved && keyStatus(saved),
     h(
       'form',
       {
