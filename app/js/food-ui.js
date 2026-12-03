@@ -206,20 +206,23 @@ export function askQuantity({ name, per100, portion, grams, title, onSave, onRem
 
 /** Busca para adicionar vários alimentos seguidos em uma refeição. */
 export function pickFood(mealName, onAdd, onClose) {
-  sheet(
+  const dialog = sheet(
     `Adicionar em ${mealName}`,
     (body, close) => {
+      let onlyMine = false;
+      let renderId = 0;
       const search = h('input', { type: 'search', class: 'search', placeholder: 'Buscar alimento (ex.: arroz cozido)', 'aria-label': 'Buscar alimento' });
-      const heading = h('p', { class: 'list-title' });
+      const message = h('p', { class: 'list-title', role: 'status' });
       const list = h('div', { class: 'list' });
 
-      const choose = (food, grams) =>
+      // Se o alimento já foi usado, a quantidade da última vez vem preenchida.
+      const choose = async (food) =>
         askQuantity({
           title: 'Quantidade',
           name: food.name,
           per100: food,
           portion: food.portion,
-          grams,
+          grams: (await store.recents()).find((r) => r.foodId === food.id)?.grams,
           onSave: async (value) => {
             await onAdd(food, value);
             await store.addRecent(food.id, value);
@@ -227,39 +230,64 @@ export function pickFood(mealName, onAdd, onClose) {
           },
         });
 
+      /** A lista só aparece depois de digitar ou ao abrir "Meus alimentos". */
       const render = async () => {
+        const id = ++renderId;
+        const query = search.value.trim();
+        if (!query && !onlyMine) {
+          message.textContent = 'Digite o nome do alimento para buscar.';
+          list.replaceChildren();
+          return;
+        }
         try {
-          const foods = await store.allFoods();
-          const query = search.value.trim();
-          const recents = query ? [] : await store.recents();
-          const byId = new Map(foods.map((f) => [f.id, f]));
-          const recentRows = recents.filter((r) => byId.has(r.foodId));
-          // A busca pode ter mudado enquanto os dados carregavam.
-          if (query !== search.value.trim()) return;
-          if (recentRows.length) {
-            heading.textContent = 'Usados recentemente';
-            list.replaceChildren(...recentRows.map((r) => foodRow(byId.get(r.foodId), () => choose(byId.get(r.foodId), r.grams))));
-          } else {
-            const found = searchFoods(foods, query);
-            heading.textContent = found.length ? '' : 'Nada encontrado. Cadastre como novo alimento.';
-            list.replaceChildren(...found.map((food) => foodRow(food, () => choose(food))));
-          }
+          const foods = onlyMine ? await store.customFoods() : await store.allFoods();
+          if (id !== renderId) return; // a busca mudou enquanto os dados carregavam
+          const found = searchFoods(foods, query);
+          if (found.length) message.textContent = '';
+          else if (onlyMine && !query) message.textContent = 'Você ainda não cadastrou alimentos.';
+          else message.textContent = onlyMine ? 'Nada encontrado nos seus alimentos.' : 'Nada encontrado. Cadastre como novo alimento.';
+          list.replaceChildren(...found.map((food) => foodRow(food, () => choose(food))));
         } catch (error) {
-          heading.textContent = error.message;
+          message.textContent = error.message;
         }
       };
+
+      const created = (food) => {
+        render();
+        choose(food);
+      };
+      const mine = h(
+        'button',
+        {
+          class: 'chip', type: 'button', 'aria-pressed': 'false',
+          onclick: () => {
+            onlyMine = !onlyMine;
+            mine.classList.toggle('active', onlyMine);
+            mine.setAttribute('aria-pressed', String(onlyMine));
+            render();
+          },
+        },
+        'Meus alimentos',
+      );
 
       search.addEventListener('input', render);
       body.append(
         search,
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => editFood(null, (food) => { render(); choose(food); }) }, '+ Cadastrar novo alimento'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => scanLabel((food) => { render(); choose(food); }) }, 'Ler tabela nutricional (foto)'),
-        heading,
+        h(
+          'div',
+          { class: 'picker-actions' },
+          mine,
+          h('button', { class: 'chip', type: 'button', onclick: () => editFood(null, created) }, '+ Novo'),
+          h('button', { class: 'chip', type: 'button', onclick: () => scanLabel(created) }, 'Foto do rótulo'),
+        ),
+        message,
         list,
-        h('button', { class: 'btn sticky', type: 'button', onclick: close }, 'Concluir'),
+        h('button', { class: 'btn sticky done', type: 'button', onclick: close }, 'Concluir'),
       );
       render();
     },
     onClose,
   );
+  // Altura fixa: a tela não pula enquanto a lista aparece e some.
+  dialog.classList.add('tall');
 }

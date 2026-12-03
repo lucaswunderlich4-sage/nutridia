@@ -81,3 +81,8 @@ test('texto da resposta é lido nos dois formatos da API', () => {
   assert.equal(extractText({ steps: [{ type: 'thought' }, { type: 'model_output', content }] }), '{"a":1}');
   assert.equal(extractText({ outputs: content }), '{"a":1}');
 });
+
+test('alimentos do usuário aparecem antes, mesmo casando no meio do nome', () => {
+  const mine = { id: 'meu-1', name: 'Abóbora marca Palmora' };
+  assert.equal(searchFoods([...taco, mine], 'pa')[0], mine);
+});
