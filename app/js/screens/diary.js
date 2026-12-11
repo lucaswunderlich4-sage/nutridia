@@ -3,6 +3,9 @@ import { askQuantity, pickFood, quickKcal } from '../food-ui.js';
 import { newId, store } from '../store.js';
 import { confirmSheet, field, fmt, h, macroLine, sheet } from '../ui.js';
 
+// Refeições abertas na tela (dia + refeição). Some ao fechar o app: ele abre sempre compacto.
+const openMeals = new Set();
+
 let selected = toISO(new Date());
 let lastToday = selected;
 
@@ -96,6 +99,7 @@ function summary(totals, goal) {
 function mealCard(meal, date, refresh) {
   const totals = sumItems(meal.items);
   const isExtra = meal.extra === true;
+  const key = `${date}|${meal.id}`;
 
   const removeItem = async (item) => {
     await updateDay(date, (day) => {
@@ -136,14 +140,16 @@ function mealCard(meal, date, refresh) {
   const add = () =>
     pickFood(
       `Adicionar em ${meal.name}`,
-      (food, grams) =>
-        updateDay(date, (day) => {
+      (food, grams) => {
+        openMeals.add(key); // ao adicionar, a refeição fica aberta para você ver o que entrou
+        return updateDay(date, (day) => {
           // Guarda uma cópia dos valores: editar o alimento depois não muda o histórico.
           mealOf(day, meal.id).items.push({
             id: newId(), foodId: food.id, name: food.name, grams, portion: food.portion, ...(food.quick && { quick: true }),
             per100: { kcal: food.kcal, c: food.c, p: food.p, f: food.f },
           });
-        }),
+        });
+      },
       refresh,
     );
 
@@ -153,24 +159,60 @@ function mealCard(meal, date, refresh) {
     refresh();
   };
 
+  const open = openMeals.has(key);
+  const bodyId = `meal-${meal.id}`;
+
+  const body = h(
+    'div',
+    { class: 'meal-body', id: bodyId, hidden: !open },
+    meal.items.length
+      ? meal.items.map((item) =>
+          h(
+            'button',
+            { class: 'row', type: 'button', onclick: () => editItem(item) },
+            h('span', { class: 'row-main' }, h('span', {}, item.name), h('small', {}, item.quick ? macroLine(item.per100) : `${fmt(item.grams, 1)} g`)),
+            h('span', { class: 'row-side' }, h('strong', {}, fmt((item.per100.kcal * item.grams) / 100)), h('small', {}, 'kcal')),
+          ),
+        )
+      : h('p', { class: 'muted' }, 'Nenhum alimento nesta refeição.'),
+    h('button', { class: 'link', type: 'button', onclick: add }, '+ Adicionar alimento'),
+    isExtra && h('button', { class: 'link danger-text', type: 'button', onclick: removeMeal }, 'Excluir refeição'),
+  );
+
+  // Abrir e fechar só mostra ou esconde o bloco: sem recarregar a tela e sem pular a rolagem.
+  const toggle = h(
+    'button',
+    {
+      class: 'meal-toggle', type: 'button', 'aria-expanded': String(open), 'aria-controls': bodyId,
+      onclick: () => {
+        const nowOpen = !openMeals.has(key);
+        if (nowOpen) openMeals.add(key);
+        else openMeals.delete(key);
+        toggle.setAttribute('aria-expanded', String(nowOpen));
+        body.hidden = !nowOpen;
+      },
+    },
+    h(
+      'span',
+      { class: 'meal-title' },
+      h('h3', {}, meal.name),
+      h('small', {}, meal.items.length ? `${meal.items.length} alimento(s)` : 'Nenhum alimento'),
+      meal.items.length > 0 && h('small', {}, `C ${fmt(totals.c)} · P ${fmt(totals.p)} · G ${fmt(totals.f)}`),
+    ),
+    h('span', { class: 'meal-kcal' }, h('strong', {}, fmt(totals.kcal)), h('small', {}, 'kcal')),
+    h('span', { class: 'chev', 'aria-hidden': 'true' }, '▾'),
+  );
+
   return h(
     'section',
     { class: 'card meal' },
     h(
-      'header',
-      {},
-      h('div', {}, h('h3', {}, meal.name), h('small', {}, meal.items.length ? `${fmt(totals.kcal)} kcal · ${macroLine(totals)}` : 'Nenhum alimento')),
-      isExtra && h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Excluir ${meal.name}`, onclick: removeMeal }, '✕'),
+      'div',
+      { class: 'meal-head' },
+      toggle,
+      h('button', { class: 'meal-add', type: 'button', 'aria-label': `Adicionar alimento em ${meal.name}`, onclick: add }, '+'),
     ),
-    meal.items.map((item) =>
-      h(
-        'button',
-        { class: 'row', type: 'button', onclick: () => editItem(item) },
-        h('span', { class: 'row-main' }, h('span', {}, item.name), h('small', {}, item.quick ? macroLine(item.per100) : `${fmt(item.grams, 1)} g`)),
-        h('span', { class: 'row-side' }, h('strong', {}, fmt((item.per100.kcal * item.grams) / 100)), h('small', {}, 'kcal')),
-      ),
-    ),
-    h('button', { class: 'link', type: 'button', onclick: add }, '+ Adicionar alimento'),
+    body,
   );
 }
 

@@ -1,6 +1,6 @@
 // Guarda o app inteiro no aparelho para funcionar sem internet.
 // IMPORTANTE: aumente VERSION a cada alteração em qualquer arquivo de app/.
-const VERSION = 'nutridia-v6';
+const VERSION = 'nutridia-v7';
 const FILES = [
   './',
   'index.html',
