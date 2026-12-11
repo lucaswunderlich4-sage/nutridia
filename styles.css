@@ -218,3 +218,17 @@ nav a { padding-inline: 0; font-size: .82rem; }
 .stat-row strong { text-align: right; }
 .section-title { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 0; }
 .hint { margin: -4px 0 12px; color: var(--muted); font-size: .85rem; }
+
+.meal-head { display: flex; align-items: center; gap: 8px; }
+.meal-toggle { flex: 1; min-width: 0; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0; background: none; border: 0; text-align: left; }
+.meal-title { min-width: 0; }
+.meal-title h3 { margin: 0 0 2px; }
+.meal-title small { display: block; }
+.meal-kcal { display: flex; flex: none; flex-direction: column; align-items: flex-end; }
+.chev { flex: none; color: var(--muted); transition: transform .15s; }
+.meal-toggle[aria-expanded='true'] .chev { transform: rotate(180deg); }
+.meal-add { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 1.6rem; line-height: 1; }
+.meal-body { margin-top: 8px; }
+.meal-body .link { display: block; }
+.danger-text { color: var(--danger); }
+@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
