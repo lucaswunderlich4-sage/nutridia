@@ -24,6 +24,13 @@ Depois da primeira abertura o app funciona sem internet e sem o computador.
 Ficam só no aparelho (IndexedDB). Não são enviados para a hospedagem. Use **Ajustes > Salvar backup** regularmente:
 limpar os dados do navegador ou trocar de celular apaga o diário. Trocar o endereço do app também começa do zero (restaure o backup).
 
+## Kcal rápida e receitas
+
+- **Kcal rápida** (ao adicionar alimento): informe carboidrato, proteína e gordura e o app calcula as calorias. Dá para digitar as kcal direto.
+- **Receitas**: cada receita soma os ingredientes (peso e calorias). O **peso final** é opcional; se vazio, vale a soma dos ingredientes.
+  Ao adicionar ao diário, o app usa as calorias por 100 g da receita naquele momento (uma cópia: editar a receita depois não muda dias já lançados).
+- O banco passou para a versão 2 (nova tabela de receitas). Backups antigos continuam valendo.
+
 ## Leitura de rótulo por foto
 
 Opcional e precisa de internet. Crie uma chave em https://aistudio.google.com/apikey e cole em **Ajustes**.

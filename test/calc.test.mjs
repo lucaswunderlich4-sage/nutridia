@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import {
   addDays, dayTotals, goalFor, gramsFromPercent, macrosKcal, newDay,
-  parseNum, percentFromGrams, searchFoods,
+  parseNum, percentFromGrams, recipeSummary, scale, searchFoods,
 } from '../app/js/calc.js';
 import { extractText, toDraft } from '../app/js/label.js';
 
@@ -85,4 +85,39 @@ test('texto da resposta é lido nos dois formatos da API', () => {
 test('alimentos do usuário aparecem antes, mesmo casando no meio do nome', () => {
   const mine = { id: 'meu-1', name: 'Abóbora marca Palmora' };
   assert.equal(searchFoods([...taco, mine], 'pa')[0], mine);
+});
+
+test('receita usa o peso calculado quando o peso final está vazio', () => {
+  const recipe = {
+    finalWeight: 0,
+    ingredients: [
+      { grams: 200, per100: { kcal: 100, c: 20, p: 5, f: 1 } },
+      { grams: 100, per100: { kcal: 400, c: 10, p: 30, f: 20 } },
+    ],
+  };
+  const s = recipeSummary(recipe);
+  assert.equal(s.projected, 300);
+  assert.equal(s.weight, 300);
+  assert.equal(s.usesFinal, false);
+  assert.equal(s.totals.kcal, 600);
+  assert.equal(s.per100.kcal, 200);
+});
+
+test('peso final informado muda as calorias por 100 g, não o total', () => {
+  const ingredients = [{ grams: 300, per100: { kcal: 200, c: 30, p: 6, f: 3 } }];
+  const s = recipeSummary({ ingredients, finalWeight: 200 }); // perdeu água no forno
+  assert.equal(s.totals.kcal, 600);
+  assert.equal(s.weight, 200);
+  assert.equal(s.usesFinal, true);
+  assert.equal(s.per100.kcal, 300);
+  assert.equal(scale(s.per100, 100).kcal, 300);
+  assert.equal(recipeSummary({ ingredients: [], finalWeight: 0 }).per100.kcal, 0);
+});
+
+test('kcal rápida entra no total do dia pelos macros', () => {
+  const day = newDay('2026-12-11');
+  const macros = { c: 50, p: 20, f: 10 };
+  day.meals[2].items.push({ grams: 100, quick: true, per100: { kcal: macrosKcal(macros), ...macros } });
+  assert.equal(dayTotals(day).kcal, 370);
+  assert.equal(dayTotals(day).p, 20);
 });

@@ -2,8 +2,8 @@
 // Para sincronizar na nuvem no futuro, basta trocar este arquivo.
 
 const DB_NAME = 'nutridia';
-const DB_VERSION = 1;
-const STORES = { foods: 'id', days: 'date', settings: 'key' };
+const DB_VERSION = 2;
+const STORES = { foods: 'id', days: 'date', settings: 'key', recipes: 'id' };
 
 let dbPromise;
 let tacoPromise;
@@ -72,6 +72,10 @@ export const store = {
   saveFood: (food) => put('foods', food),
   deleteFood: (id) => remove('foods', id),
 
+  recipes: async () => (await getAll('recipes')).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+  saveRecipe: (recipe) => put('recipes', recipe),
+  deleteRecipe: (id) => remove('recipes', id),
+
   getDay: (date) => get('days', date),
   saveDay: (day) => put('days', day),
 
@@ -90,18 +94,21 @@ export const store = {
   },
 
   async exportAll() {
-    const [foods, days, settings] = await Promise.all([getAll('foods'), getAll('days'), getAll('settings')]);
-    return { app: 'nutridia', version: DB_VERSION, exportedAt: new Date().toISOString(), foods, days, settings };
+    const [foods, days, settings, recipes] = await Promise.all([getAll('foods'), getAll('days'), getAll('settings'), getAll('recipes')]);
+    return { app: 'nutridia', version: DB_VERSION, exportedAt: new Date().toISOString(), foods, days, settings, recipes };
   },
 
   /** Substitui todos os dados. A transação única garante tudo ou nada. */
   async importAll(backup) {
+    // Backups feitos antes das receitas não têm essa lista.
+    const rows = (name) => backup?.[name] ?? (name === 'recipes' ? [] : null);
     const valid =
       backup?.app === 'nutridia' &&
       Object.entries(STORES).every(
-        ([name, key]) => Array.isArray(backup[name]) && backup[name].every((row) => typeof row?.[key] === 'string'),
+        ([name, key]) => Array.isArray(rows(name)) && rows(name).every((row) => typeof row?.[key] === 'string'),
       ) &&
-      backup.days.every((d) => Array.isArray(d.meals) && d.meals.every((m) => Array.isArray(m.items)));
+      rows('days').every((d) => Array.isArray(d.meals) && d.meals.every((m) => Array.isArray(m.items))) &&
+      rows('recipes').every((r) => Array.isArray(r.ingredients));
     if (!valid) throw new Error('Este arquivo não é um backup válido do app.');
 
     const db = await open();
@@ -111,7 +118,7 @@ export const store = {
       for (const name of names) {
         const target = tx.objectStore(name);
         target.clear();
-        for (const row of backup[name]) target.put(row);
+        for (const row of rows(name)) target.put(row);
       }
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);

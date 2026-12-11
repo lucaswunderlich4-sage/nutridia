@@ -1,6 +1,6 @@
 // Guarda o app inteiro no aparelho para funcionar sem internet.
 // IMPORTANTE: aumente VERSION a cada alteração em qualquer arquivo de app/.
-const VERSION = 'nutridia-v5';
+const VERSION = 'nutridia-v6';
 const FILES = [
   './',
   'index.html',
@@ -15,6 +15,7 @@ const FILES = [
   'js/screens/diary.js',
   'js/screens/foods.js',
   'js/screens/goal.js',
+  'js/screens/recipes.js',
   'js/screens/settings.js',
   'data/taco.json',
   'icons/icon-192.png',

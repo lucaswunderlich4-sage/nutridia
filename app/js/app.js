@@ -1,10 +1,11 @@
 import { diaryScreen } from './screens/diary.js';
 import { foodsScreen } from './screens/foods.js';
 import { goalScreen } from './screens/goal.js';
+import { recipesScreen } from './screens/recipes.js';
 import { settingsScreen } from './screens/settings.js';
 import { h } from './ui.js';
 
-const ROUTES = { '#/': diaryScreen, '#/alimentos': foodsScreen, '#/meta': goalScreen, '#/ajustes': settingsScreen };
+const ROUTES = { '#/': diaryScreen, '#/alimentos': foodsScreen, '#/receitas': recipesScreen, '#/meta': goalScreen, '#/ajustes': settingsScreen };
 const main = document.querySelector('main');
 let renderId = 0;
 

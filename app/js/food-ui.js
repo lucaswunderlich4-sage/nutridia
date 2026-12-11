@@ -1,18 +1,18 @@
 // Telas em painel ligadas a alimentos: cadastro, quantidade e escolha para uma refeição.
-import { macrosKcal, parseNum, scale, searchFoods } from './calc.js';
+import { QUICK_NAME, macrosKcal, parseNum, recipeSummary, scale, searchFoods } from './calc.js';
 import { apiKey, readLabel } from './label.js';
 import { newId, store } from './store.js';
 import { confirmSheet, field, fmt, h, macroLine, numberField, sheet, toast } from './ui.js';
 
 export function foodRow(food, onclick) {
-  const isCustom = !food.id.startsWith('taco-');
+  const tag = food.recipe ? 'receita' : food.id.startsWith('taco-') ? null : 'meu';
   return h(
     'button',
     { class: 'row', type: 'button', onclick },
     h(
       'span',
       { class: 'row-main' },
-      h('span', {}, food.name, isCustom && h('span', { class: 'tag' }, 'meu')),
+      h('span', {}, food.name, tag && h('span', { class: 'tag' }, tag)),
       h('small', {}, `${macroLine(food)}${food.incomplete ? ' · dados incompletos' : ''}`),
     ),
     h('span', { class: 'row-side' }, h('strong', {}, fmt(food.kcal)), h('small', {}, 'kcal/100 g')),
@@ -155,7 +155,7 @@ export function editFood(food, onSaved, draft) {
 }
 
 /** Pergunta a quantidade, mostrando o resultado ao vivo. */
-export function askQuantity({ name, per100, portion, grams, title, onSave, onRemove }) {
+export function askQuantity({ name, per100, portion, grams, title, onSave, onRemove, removeLabel = 'Remover da refeição' }) {
   sheet(title, (body, close) => {
     const input = numberField('Quantidade em gramas (ou ml)', Math.round((grams || portion?.grams || 100) * 10) / 10);
     const preview = h('div', { class: 'preview', 'aria-live': 'polite' });
@@ -197,6 +197,59 @@ export function askQuantity({ name, per100, portion, grams, title, onSave, onRem
         preview,
         h('button', { class: 'btn', type: 'submit' }, 'Salvar'),
         onRemove &&
+          h('button', { class: 'btn ghost danger-text', type: 'button', onclick: async () => { await onRemove(); close(); } }, removeLabel),
+      ),
+    );
+    update();
+  });
+}
+
+/** Kcal rápida: calorias de algo que não está cadastrado como alimento. */
+export function quickKcal({ initial, onSave, onRemove }) {
+  sheet(initial ? 'Editar kcal rápida' : QUICK_NAME, (body, close) => {
+    const round = (n) => (n ? Math.round(n * 10) / 10 : '');
+    const estimate = initial ? macrosKcal(initial) : 0;
+    // Só mostra as calorias digitadas se elas não vieram do cálculo pelos macros.
+    const typedKcal = initial && Math.abs(initial.kcal - estimate) > 1 ? round(initial.kcal) : '';
+    const name = field('Descrição (opcional)', {
+      type: 'text', maxlength: 60, placeholder: 'ex.: Pizza no jantar',
+      value: initial && initial.name !== QUICK_NAME ? initial.name : '',
+    });
+    const c = numberField('Carboidrato (g)', round(initial?.c));
+    const p = numberField('Proteína (g)', round(initial?.p));
+    const f = numberField('Gordura (g)', round(initial?.f));
+    const kcal = numberField('Calorias (kcal), se você já souber', typedKcal, { placeholder: 'vazio = calcula pelos macros' });
+    const preview = h('div', { class: 'preview', 'aria-live': 'polite' });
+
+    const read = () => {
+      const macros = { c: parseNum(c.input.value), p: parseNum(p.input.value), f: parseNum(f.input.value) };
+      const typed = parseNum(kcal.input.value);
+      return { ...macros, kcal: typed || macrosKcal(macros) };
+    };
+    const update = () => {
+      const value = read();
+      preview.replaceChildren(h('strong', {}, `${fmt(value.kcal)} kcal`), h('span', {}, macroLine(value)));
+    };
+    for (const input of [c, p, f, kcal]) input.input.addEventListener('input', update);
+
+    body.append(
+      h(
+        'form',
+        {
+          onsubmit: async (event) => {
+            event.preventDefault();
+            const value = read();
+            if (!value.kcal) return toast('Informe os macros ou as calorias');
+            await onSave({ name: name.input.value.trim() || QUICK_NAME, ...value });
+            close();
+          },
+        },
+        name.el,
+        h('div', { class: 'grid-3' }, c.el, p.el, f.el),
+        kcal.el,
+        preview,
+        h('button', { class: 'btn', type: 'submit' }, 'Salvar'),
+        onRemove &&
           h('button', { class: 'btn ghost danger-text', type: 'button', onclick: async () => { await onRemove(); close(); } }, 'Remover da refeição'),
       ),
     );
@@ -204,10 +257,24 @@ export function askQuantity({ name, per100, portion, grams, title, onSave, onRem
   });
 }
 
-/** Busca para adicionar vários alimentos seguidos em uma refeição. */
-export function pickFood(mealName, onAdd, onClose) {
+async function recipeFoods() {
+  return (await store.recipes())
+    .map((recipe) => ({ recipe, summary: recipeSummary(recipe) }))
+    .filter(({ summary }) => summary.weight > 0)
+    .map(({ recipe, summary }) => ({
+      id: recipe.id,
+      name: recipe.name,
+      group: 'Receitas',
+      recipe: true,
+      ...summary.per100,
+      portion: { name: 'receita', grams: Math.round(summary.weight * 10) / 10 },
+    }));
+}
+
+/** Busca para adicionar vários alimentos seguidos em uma refeição (ou em uma receita). */
+export function pickFood(title, onAdd, onClose, { quick = true, recipes = true, added = 'Adicionado à refeição' } = {}) {
   const dialog = sheet(
-    `Adicionar em ${mealName}`,
+    title,
     (body, close) => {
       let onlyMine = false;
       let renderId = 0;
@@ -226,7 +293,7 @@ export function pickFood(mealName, onAdd, onClose) {
           onSave: async (value) => {
             await onAdd(food, value);
             await store.addRecent(food.id, value);
-            toast('Adicionado à refeição');
+            toast(added);
           },
         });
 
@@ -240,7 +307,9 @@ export function pickFood(mealName, onAdd, onClose) {
           return;
         }
         try {
-          const foods = onlyMine ? await store.customFoods() : await store.allFoods();
+          const foods = onlyMine
+            ? await store.customFoods()
+            : [...(recipes ? await recipeFoods() : []), ...(await store.allFoods())];
           if (id !== renderId) return; // a busca mudou enquanto os dados carregavam
           const found = searchFoods(foods, query);
           if (found.length) message.textContent = '';
@@ -277,6 +346,21 @@ export function pickFood(mealName, onAdd, onClose) {
           'div',
           { class: 'picker-actions' },
           mine,
+          quick &&
+            h(
+              'button',
+              {
+                class: 'chip', type: 'button',
+                onclick: () =>
+                  quickKcal({
+                    onSave: async (data) => {
+                      await onAdd({ id: 'quick', quick: true, ...data }, 100);
+                      toast(added);
+                    },
+                  }),
+              },
+              QUICK_NAME,
+            ),
           h('button', { class: 'chip', type: 'button', onclick: () => editFood(null, created) }, '+ Novo'),
           h('button', { class: 'chip', type: 'button', onclick: () => scanLabel(created) }, 'Foto do rótulo'),
         ),
