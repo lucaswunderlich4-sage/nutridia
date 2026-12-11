@@ -108,3 +108,24 @@ export function addDays(iso, days) {
   date.setDate(date.getDate() + days);
   return toISO(date);
 }
+
+export const QUICK_NAME = 'Kcal rápida';
+
+/**
+ * Receita: soma dos ingredientes e valores por 100 g.
+ * Se o usuário informou o peso final da receita pronta, ele vale mais que a soma dos ingredientes.
+ */
+export function recipeSummary(recipe) {
+  const totals = sumItems(recipe.ingredients);
+  const projected = recipe.ingredients.reduce((sum, item) => sum + item.grams, 0);
+  const usesFinal = recipe.finalWeight > 0;
+  const weight = usesFinal ? recipe.finalWeight : projected;
+  const k = weight ? 100 / weight : 0;
+  return {
+    totals,
+    projected,
+    weight,
+    usesFinal,
+    per100: { kcal: totals.kcal * k, c: totals.c * k, p: totals.p * k, f: totals.f * k },
+  };
+}

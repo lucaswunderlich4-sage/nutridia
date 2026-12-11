@@ -1,5 +1,5 @@
 import { addDays, dayTotals, fromISO, goalFor, newDay, sumItems, toISO } from '../calc.js';
-import { askQuantity, pickFood } from '../food-ui.js';
+import { askQuantity, pickFood, quickKcal } from '../food-ui.js';
 import { newId, store } from '../store.js';
 import { confirmSheet, field, fmt, h, macroLine, sheet } from '../ui.js';
 
@@ -97,8 +97,30 @@ function mealCard(meal, date, refresh) {
   const totals = sumItems(meal.items);
   const isExtra = meal.extra === true;
 
+  const removeItem = async (item) => {
+    await updateDay(date, (day) => {
+      const target = mealOf(day, meal.id);
+      target.items = target.items.filter((i) => i.id !== item.id);
+    });
+    refresh();
+  };
+
+  const editQuick = (item) =>
+    quickKcal({
+      initial: { name: item.name, ...item.per100 },
+      onSave: async (data) => {
+        await updateDay(date, (day) => {
+          const target = mealOf(day, meal.id).items.find((i) => i.id === item.id);
+          target.name = data.name;
+          target.per100 = { kcal: data.kcal, c: data.c, p: data.p, f: data.f };
+        });
+        refresh();
+      },
+      onRemove: () => removeItem(item),
+    });
+
   const editItem = (item) =>
-    askQuantity({
+    item.quick ? editQuick(item) : askQuantity({
       title: 'Editar quantidade',
       name: item.name,
       per100: item.per100,
@@ -108,23 +130,17 @@ function mealCard(meal, date, refresh) {
         await updateDay(date, (day) => { mealOf(day, meal.id).items.find((i) => i.id === item.id).grams = grams; });
         refresh();
       },
-      onRemove: async () => {
-        await updateDay(date, (day) => {
-          const target = mealOf(day, meal.id);
-          target.items = target.items.filter((i) => i.id !== item.id);
-        });
-        refresh();
-      },
+      onRemove: () => removeItem(item),
     });
 
   const add = () =>
     pickFood(
-      meal.name,
+      `Adicionar em ${meal.name}`,
       (food, grams) =>
         updateDay(date, (day) => {
           // Guarda uma cópia dos valores: editar o alimento depois não muda o histórico.
           mealOf(day, meal.id).items.push({
-            id: newId(), foodId: food.id, name: food.name, grams, portion: food.portion,
+            id: newId(), foodId: food.id, name: food.name, grams, portion: food.portion, ...(food.quick && { quick: true }),
             per100: { kcal: food.kcal, c: food.c, p: food.p, f: food.f },
           });
         }),
@@ -150,7 +166,7 @@ function mealCard(meal, date, refresh) {
       h(
         'button',
         { class: 'row', type: 'button', onclick: () => editItem(item) },
-        h('span', { class: 'row-main' }, h('span', {}, item.name), h('small', {}, `${fmt(item.grams, 1)} g`)),
+        h('span', { class: 'row-main' }, h('span', {}, item.name), h('small', {}, item.quick ? macroLine(item.per100) : `${fmt(item.grams, 1)} g`)),
         h('span', { class: 'row-side' }, h('strong', {}, fmt((item.per100.kcal * item.grams) / 100)), h('small', {}, 'kcal')),
       ),
     ),
@@ -207,4 +223,15 @@ export async function diaryScreen(refresh) {
     day.meals.map((meal) => mealCard(meal, date, refresh)),
     h('button', { class: 'btn ghost', type: 'button', onclick: () => addMealSheet(day, refresh) }, '+ Adicionar refeição extra'),
   ];
+}
+
+export const getSelected = () => selected;
+export const setSelected = (date) => { selected = date; };
+
+export async function addItem(date, mealId, item) {
+  await updateDay(date, (day) => {
+    const meal = mealOf(day, mealId);
+    if (!meal) throw new Error('Refeição não encontrada.');
+    meal.items.push(item);
+  });
 }

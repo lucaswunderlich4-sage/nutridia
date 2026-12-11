@@ -47,7 +47,7 @@ nav {
   position: fixed;
   inset: auto 0 0 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: #232323;
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -209,5 +209,12 @@ button { cursor: pointer; }
 .tall .sheet-head { flex: none; }
 .tall .sheet-body { display: flex; flex: 1 0 auto; flex-direction: column; }
 .tall .done { flex: none; margin-top: auto; }
-.picker-actions { display: grid; grid-template-columns: 1.3fr .8fr 1.2fr; gap: 8px; margin: 10px 0; }
-.picker-actions .chip { padding: 8px 4px; font-size: .9rem; }
+.picker-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0; }
+.picker-actions .chip { padding: 8px 4px; }
+
+nav a { padding-inline: 0; font-size: .82rem; }
+.stat-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.stat-row span { color: var(--muted); }
+.stat-row strong { text-align: right; }
+.section-title { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 0; }
+.hint { margin: -4px 0 12px; color: var(--muted); font-size: .85rem; }
